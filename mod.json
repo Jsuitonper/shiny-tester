@@ -1,0 +1,18 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091"
+	},
+	"id": "rafael.shiny-tester",
+	"name": "Shiny Tester",
+	"version": "v1.0.0",
+	"developer": "Rafael",
+	"description": "Try the shiny version of any level, without collecting it. Add-on for Shiny Hunting.",
+	"tags": ["gameplay", "offline"],
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3",
+		"ziegenhainy.shiny-hunting": ">=v1.0.0-beta.11"
+	}
+}
