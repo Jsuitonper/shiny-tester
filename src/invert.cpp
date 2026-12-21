@@ -1,110 +1,87 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/GJEffectManager.hpp>
+#include <Geode/modify/GameLevelOptionsLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
 
-// Inverse la luminosité de l'image en gardant chaque teinte : le noir devient blanc,
-// le gris foncé devient gris clair, et une couleur pure (rouge, bleu...) ne change pas.
-// Décaler les trois canaux de (1 - max - min) donne exactement ce résultat.
-static constexpr auto VERTEX_SHADER = R"(
-attribute vec4 a_position;
-attribute vec2 a_texCoord;
-varying vec2 v_texCoord;
-void main() {
-    gl_Position = a_position;
-    v_texCoord = a_texCoord;
-}
-)";
+constexpr int TOGGLE_ID = 7301;
 
-static constexpr auto FRAGMENT_SHADER = R"(
-#ifdef GL_ES
-precision mediump float;
-#endif
-varying vec2 v_texCoord;
-uniform sampler2D CC_Texture0;
-void main() {
-    vec3 color = texture2D(CC_Texture0, v_texCoord).rgb;
-    float high = max(color.r, max(color.g, color.b));
-    float low = min(color.r, min(color.g, color.b));
-    gl_FragColor = vec4(color + (1.0 - high - low), 1.0);
-}
-)";
+// ---------------------------------------------------------------- Réglage par niveau
 
-static CCGLProgram* getProgram() {
-    static Ref<CCGLProgram> program;
-    if (!program) {
-        auto created = new CCGLProgram();
-        if (!created->initWithVertexShaderByteArray(VERTEX_SHADER, FRAGMENT_SHADER)) {
-            created->release();
-            return nullptr;
+static std::string keyFor(GJGameLevel* level) {
+    int id = level->m_levelID.value();
+    return id > 0 ? fmt::format("invert/{}", id) : fmt::format("invert/local/{}", std::string(level->m_levelName));
+}
+
+static bool isInverted(GJGameLevel* level) {
+    return level && Mod::get()->getSavedValue<bool>(keyFor(level), false);
+}
+
+// ---------------------------------------------------------------- Couleurs
+
+// Inverse la luminosité en gardant la teinte : le noir devient blanc, le gris foncé
+// devient gris clair, une couleur pure ne change pas. Décaler les trois canaux de
+// (255 - max - min) donne exactement ce résultat.
+static ccColor3B invert(ccColor3B color) {
+    int high = std::max({ color.r, color.g, color.b });
+    int low = std::min({ color.r, color.g, color.b });
+    int shift = 255 - high - low;
+    auto apply = [shift](GLubyte value) { return static_cast<GLubyte>(std::clamp(value + shift, 0, 255)); };
+    return { apply(color.r), apply(color.g), apply(color.b) };
+}
+
+// Même condition que Shiny Hunting : il affiche ce node pendant une tentative shiny.
+static bool shouldInvert(PlayLayer* layer) {
+    if (!layer || !isInverted(layer->m_level)) return false;
+    auto effect = layer->getChildByID("ziegenhainy.shiny-hunting/shiny-effect");
+    return effect && effect->isVisible();
+}
+
+// Shiny Hunting change la teinte aux deux mêmes endroits. Les deux effets se cumulent
+// dans n'importe quel ordre : changer la teinte ne change ni le max ni le min.
+class $modify(InvertPlayLayer, PlayLayer) {
+    void updateColor(
+        ccColor3B& color, float fadeTime, int colorID, bool blending, float opacity, ccHSVValue& copyHSV,
+        int colorIDToCopy, bool copyOpacity, EffectGameObject* callerObject, int unk1, int unk2
+    ) {
+        if (shouldInvert(this)) {
+            auto inverted = invert(color);
+            PlayLayer::updateColor(inverted, fadeTime, colorID, blending, opacity, copyHSV, colorIDToCopy, copyOpacity, callerObject, unk1, unk2);
+            return;
         }
-        created->addAttribute(kCCAttributeNamePosition, kCCVertexAttrib_Position);
-        created->addAttribute(kCCAttributeNameTexCoord, kCCVertexAttrib_TexCoords);
-        if (!created->link()) {
-            created->release();
-            return nullptr;
-        }
-        created->updateUniforms();
-        program = created;
-        created->release();
+        PlayLayer::updateColor(color, fadeTime, colorID, blending, opacity, copyHSV, colorIDToCopy, copyOpacity, callerObject, unk1, unk2);
     }
-    return program;
-}
+};
 
-// Copie ce qui vient d'être dessiné, puis le redessine avec le shader.
-// Marche aussi bien pour l'écran que pour un rendu vidéo en 4K.
-static void invertWhatWasDrawn() {
-    static GLuint texture = 0;
-    static GLint textureWidth = 0, textureHeight = 0;
-
-    auto program = getProgram();
-    if (!program) return;
-
-    GLint viewport[4];
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    if (viewport[2] <= 0 || viewport[3] <= 0) return;
-
-    if (!texture || !glIsTexture(texture)) {
-        glGenTextures(1, &texture);
-        textureWidth = textureHeight = 0;
+class $modify(InvertEffectManager, GJEffectManager) {
+    PulseEffectAction* runPulseEffect(
+        int targetID, bool targetGroup, float fadeInDuration, float holdDuration, float fadeOutDuration,
+        PulseEffectType effectType, ccColor3B targetColor, ccHSVValue targetHSV, int copyID, bool mainOnly,
+        bool detailOnly, bool exclusive, bool legacyHSV, int uniqueID, int controlID
+    ) {
+        if (shouldInvert(PlayLayer::get())) targetColor = invert(targetColor);
+        return GJEffectManager::runPulseEffect(
+            targetID, targetGroup, fadeInDuration, holdDuration, fadeOutDuration, effectType, targetColor,
+            targetHSV, copyID, mainOnly, detailOnly, exclusive, legacyHSV, uniqueID, controlID
+        );
     }
-    ccGLBindTexture2D(texture);
-    if (textureWidth != viewport[2] || textureHeight != viewport[3]) {
-        textureWidth = viewport[2];
-        textureHeight = viewport[3];
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, textureWidth, textureHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+};
+
+// ---------------------------------------------------------------- Case dans les options du niveau
+
+class $modify(InvertOptionsLayer, GameLevelOptionsLayer) {
+    void setupOptions() {
+        GameLevelOptionsLayer::setupOptions();
+        this->addToggle(
+            "Shiny: invert B&W", TOGGLE_ID, isInverted(m_level),
+            "During shiny attempts of this level (real or tested), black and white are swapped. "
+            "Colors keep their hue, like the shiny color shift."
+        );
     }
-    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, viewport[0], viewport[1], textureWidth, textureHeight);
 
-    static GLfloat const positions[] = { -1.f, -1.f, 1.f, -1.f, -1.f, 1.f, 1.f, 1.f };
-    static GLfloat const texCoords[] = { 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, 1.f };
-
-    program->use();
-    ccGLBindVAO(0);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    ccGLBlendFunc(GL_ONE, GL_ZERO);
-    ccGLEnableVertexAttribs(kCCVertexAttribFlag_Position | kCCVertexAttribFlag_TexCoords);
-    glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, positions);
-    glVertexAttribPointer(kCCVertexAttrib_TexCoords, 2, GL_FLOAT, GL_FALSE, 0, texCoords);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    CC_INCREMENT_GL_DRAWS(1);
-}
-
-// PlayLayer ne redéfinit pas visit() : c'est GJBaseGameLayer qui dessine le niveau.
-class $modify(InvertGameLayer, GJBaseGameLayer) {
-    void visit() {
-        GJBaseGameLayer::visit();
-        auto play = PlayLayer::get();
-        if (static_cast<GJBaseGameLayer*>(play) != this || !this->isVisible()) return;
-        if (!Mod::get()->getSettingValue<bool>("invert-black-white")) return;
-
-        // Shiny Hunting affiche ce node pendant une tentative shiny (vraie ou testée).
-        auto effect = play->getChildByID("ziegenhainy.shiny-hunting/shiny-effect");
-        if (!effect || !effect->isVisible()) return;
-        invertWhatWasDrawn();
+    void didToggle(int tag) {
+        if (tag != TOGGLE_ID) return GameLevelOptionsLayer::didToggle(tag);
+        Mod::get()->setSavedValue(keyFor(m_level), !isInverted(m_level));
     }
 };
