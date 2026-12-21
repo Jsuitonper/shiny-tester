@@ -7,7 +7,7 @@
 	},
 	"id": "rafael.shiny-tester",
 	"name": "Shiny Tester",
-	"version": "v1.1.0",
+	"version": "v1.1.1",
 	"developer": "Rafael",
 	"description": "Try the shiny version of any level, without collecting it. Add-on for Shiny Hunting.",
 	"tags": [

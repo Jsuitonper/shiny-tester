@@ -1,5 +1,5 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 
 using namespace geode::prelude;
 
@@ -94,17 +94,17 @@ static void invertWhatWasDrawn() {
     CC_INCREMENT_GL_DRAWS(1);
 }
 
-class $modify(InvertPlayLayer, PlayLayer) {
-    // Shiny Hunting affiche ce node pendant une tentative shiny (vraie ou testée).
-    bool isShinyAttempt() {
-        auto effect = this->getChildByID("ziegenhainy.shiny-hunting/shiny-effect");
-        return effect && effect->isVisible();
-    }
-
+// PlayLayer ne redéfinit pas visit() : c'est GJBaseGameLayer qui dessine le niveau.
+class $modify(InvertGameLayer, GJBaseGameLayer) {
     void visit() {
-        PlayLayer::visit();
-        if (!this->isVisible() || !Mod::get()->getSettingValue<bool>("invert-black-white")) return;
-        if (!this->isShinyAttempt()) return;
+        GJBaseGameLayer::visit();
+        auto play = PlayLayer::get();
+        if (static_cast<GJBaseGameLayer*>(play) != this || !this->isVisible()) return;
+        if (!Mod::get()->getSettingValue<bool>("invert-black-white")) return;
+
+        // Shiny Hunting affiche ce node pendant une tentative shiny (vraie ou testée).
+        auto effect = play->getChildByID("ziegenhainy.shiny-hunting/shiny-effect");
+        if (!effect || !effect->isVisible()) return;
         invertWhatWasDrawn();
     }
 };
