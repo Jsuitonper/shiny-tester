@@ -96,10 +96,21 @@ class $modify(InvertOptionsLayer, GameLevelOptionsLayer) {
             "During shiny attempts of this level (real or tested), black and white are swapped. "
             "Colors keep their hue, like the shiny color shift."
         );
+        // La case passe par notre propre fonction : le circuit normal des options
+        // du jeu ne voit jamais ce clic, donc il ne peut toucher à aucune autre option.
+        if (auto toggler = this->getToggleButton(TOGGLE_ID)) {
+            for (auto button : { toggler->m_onButton, toggler->m_offButton }) {
+                if (button) button->setTarget(this, menu_selector(InvertOptionsLayer::onInvertToggle));
+            }
+        }
+    }
+
+    void onInvertToggle(CCObject*) {
+        Mod::get()->setSavedValue(keyFor(m_level), !isInverted(m_level));
     }
 
     void didToggle(int tag) {
-        if (tag != TOGGLE_ID) return GameLevelOptionsLayer::didToggle(tag);
-        Mod::get()->setSavedValue(keyFor(m_level), !isInverted(m_level));
+        if (tag == TOGGLE_ID) return;
+        GameLevelOptionsLayer::didToggle(tag);
     }
 };
