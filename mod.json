@@ -7,7 +7,7 @@
 	},
 	"id": "rafael.shiny-tester",
 	"name": "Shiny Tester",
-	"version": "v1.2.1",
+	"version": "v1.2.3",
 	"developer": "Rafael",
 	"description": "Try the shiny version of any level, without collecting it. Add-on for Shiny Hunting.",
 	"tags": [
@@ -22,9 +22,9 @@
 		"invert-brightness": {
 			"type": "float",
 			"name": "Inverted white brightness",
-			"description": "How bright black becomes when a level is inverted (the \"Shiny: invert B&W\" option of each level). 1 is pure white, 0.6 is a soft light gray.",
-			"default": 0.6,
-			"min": 0.2,
+			"description": "How bright the inverted level is (the \"Shiny: invert B&W\" option of each level). Only affects black, white and grays: 1 makes black pure white, 0.4 a medium gray. Colors and glows are not dimmed.",
+			"default": 0.4,
+			"min": 0.1,
 			"max": 1.0,
 			"control": {
 				"slider": true,

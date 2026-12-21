@@ -21,8 +21,8 @@ static bool isInverted(GJGameLevel* level) {
 // ---------------------------------------------------------------- Couleurs
 
 // Inverse la luminosité en gardant la teinte : le noir devient clair, le blanc devient noir.
-// Les gris sont plafonnés (réglage "brightness") pour éviter l'effet flashbang ;
-// les couleurs vives gardent leur luminosité inversée sans plafond.
+// Le réglage "brightness" assombrit les gris pour éviter l'effet flashbang ;
+// les couleurs vives gardent leur luminosité inversée.
 static ccColor3B invert(ccColor3B color) {
     float cap = static_cast<float>(Mod::get()->getSettingValue<double>("invert-brightness"));
     float high = std::max({ color.r, color.g, color.b });
@@ -57,7 +57,9 @@ class $modify(InvertPlayLayer, PlayLayer) {
         ccColor3B& color, float fadeTime, int colorID, bool blending, float opacity, ccHSVValue& copyHSV,
         int colorIDToCopy, bool copyOpacity, EffectGameObject* callerObject, int unk1, int unk2
     ) {
-        if (shouldInvert(this)) {
+        // Une couleur en "blending" s'ajoute à ce qu'il y a derrière : noir = invisible.
+        // L'inverser transformerait chaque lueur éteinte en flash blanc.
+        if (!blending && shouldInvert(this)) {
             auto inverted = invert(color);
             PlayLayer::updateColor(inverted, fadeTime, colorID, blending, opacity, copyHSV, colorIDToCopy, copyOpacity, callerObject, unk1, unk2);
             return;
@@ -72,7 +74,11 @@ class $modify(InvertEffectManager, GJEffectManager) {
         PulseEffectType effectType, ccColor3B targetColor, ccHSVValue targetHSV, int copyID, bool mainOnly,
         bool detailOnly, bool exclusive, bool legacyHSV, int uniqueID, int controlID
     ) {
-        if (shouldInvert(PlayLayer::get())) targetColor = invert(targetColor);
+        bool additive = false;
+        if (!targetGroup) {
+            if (auto action = this->getColorAction(targetID)) additive = action->m_blending;
+        }
+        if (!additive && shouldInvert(PlayLayer::get())) targetColor = invert(targetColor);
         return GJEffectManager::runPulseEffect(
             targetID, targetGroup, fadeInDuration, holdDuration, fadeOutDuration, effectType, targetColor,
             targetHSV, copyID, mainOnly, detailOnly, exclusive, legacyHSV, uniqueID, controlID
