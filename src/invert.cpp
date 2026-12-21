@@ -43,6 +43,23 @@ static ccColor3B invert(ccColor3B color) {
     return { apply(color.r), apply(color.g), apply(color.b) };
 }
 
+// Canal du fond du niveau
+constexpr int BACKGROUND_CHANNEL = 1000;
+
+// Pour le fond, seuls les gris restent intacts : plus une couleur est vive, plus elle
+// est inversée. Un fond noir reste noir, un fond bleu nuit devient bleu clair.
+static ccColor3B invertForChannel(ccColor3B color, int colorID) {
+    auto inverted = invert(color);
+    if (colorID != BACKGROUND_CHANNEL) return inverted;
+    float high = std::max({ color.r, color.g, color.b });
+    float low = std::min({ color.r, color.g, color.b });
+    float colorfulness = (high - low) / 255.f;
+    auto mix = [colorfulness](GLubyte from, GLubyte to) {
+        return static_cast<GLubyte>(std::lround(from + (to - from) * colorfulness));
+    };
+    return { mix(color.r, inverted.r), mix(color.g, inverted.g), mix(color.b, inverted.b) };
+}
+
 // Même condition que Shiny Hunting : il affiche ce node pendant une tentative shiny.
 static bool shouldInvert(PlayLayer* layer) {
     if (!layer || !isInverted(layer->m_level)) return false;
@@ -60,7 +77,7 @@ class $modify(InvertPlayLayer, PlayLayer) {
         // Une couleur en "blending" s'ajoute à ce qu'il y a derrière : noir = invisible.
         // L'inverser transformerait chaque lueur éteinte en flash blanc.
         if (!blending && shouldInvert(this)) {
-            auto inverted = invert(color);
+            auto inverted = invertForChannel(color, colorID);
             PlayLayer::updateColor(inverted, fadeTime, colorID, blending, opacity, copyHSV, colorIDToCopy, copyOpacity, callerObject, unk1, unk2);
             return;
         }
@@ -78,7 +95,9 @@ class $modify(InvertEffectManager, GJEffectManager) {
         if (!targetGroup) {
             if (auto action = this->getColorAction(targetID)) additive = action->m_blending;
         }
-        if (!additive && shouldInvert(PlayLayer::get())) targetColor = invert(targetColor);
+        if (!additive && shouldInvert(PlayLayer::get())) {
+            targetColor = targetGroup ? invert(targetColor) : invertForChannel(targetColor, targetID);
+        }
         return GJEffectManager::runPulseEffect(
             targetID, targetGroup, fadeInDuration, holdDuration, fadeOutDuration, effectType, targetColor,
             targetHSV, copyID, mainOnly, detailOnly, exclusive, legacyHSV, uniqueID, controlID
