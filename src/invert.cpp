@@ -106,7 +106,14 @@ class $modify(InvertOptionsLayer, GameLevelOptionsLayer) {
     }
 
     void onInvertToggle(CCObject*) {
-        Mod::get()->setSavedValue(keyFor(m_level), !isInverted(m_level));
+        bool inverted = !isInverted(m_level);
+        Mod::get()->setSavedValue(keyFor(m_level), inverted);
+        // Le jeu ne passe plus par son circuit habituel, qui s'occupait aussi de cocher
+        // la case : on la remet dans le bon état une fois le clic entièrement traité.
+        if (auto toggler = this->getToggleButton(TOGGLE_ID)) {
+            Ref<CCMenuItemToggler> ref = toggler;
+            queueInMainThread([ref, inverted] { ref->toggle(inverted); });
+        }
     }
 
     void didToggle(int tag) {
