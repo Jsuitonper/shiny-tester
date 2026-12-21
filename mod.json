@@ -7,7 +7,7 @@
 	},
 	"id": "rafael.shiny-tester",
 	"name": "Shiny Tester",
-	"version": "v1.2.0",
+	"version": "v1.2.1",
 	"developer": "Rafael",
 	"description": "Try the shiny version of any level, without collecting it. Add-on for Shiny Hunting.",
 	"tags": [
@@ -17,5 +17,19 @@
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3",
 		"ziegenhainy.shiny-hunting": ">=v1.0.0-beta.11"
+	},
+	"settings": {
+		"invert-brightness": {
+			"type": "float",
+			"name": "Inverted white brightness",
+			"description": "How bright black becomes when a level is inverted (the \"Shiny: invert B&W\" option of each level). 1 is pure white, 0.6 is a soft light gray.",
+			"default": 0.6,
+			"min": 0.2,
+			"max": 1.0,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05
+			}
+		}
 	}
 }

@@ -20,14 +20,26 @@ static bool isInverted(GJGameLevel* level) {
 
 // ---------------------------------------------------------------- Couleurs
 
-// Inverse la luminosité en gardant la teinte : le noir devient blanc, le gris foncé
-// devient gris clair, une couleur pure ne change pas. Décaler les trois canaux de
-// (255 - max - min) donne exactement ce résultat.
+// Inverse la luminosité en gardant la teinte : le noir devient clair, le blanc devient noir.
+// Les gris sont plafonnés (réglage "brightness") pour éviter l'effet flashbang ;
+// les couleurs vives gardent leur luminosité inversée sans plafond.
 static ccColor3B invert(ccColor3B color) {
-    int high = std::max({ color.r, color.g, color.b });
-    int low = std::min({ color.r, color.g, color.b });
-    int shift = 255 - high - low;
-    auto apply = [shift](GLubyte value) { return static_cast<GLubyte>(std::clamp(value + shift, 0, 255)); };
+    float cap = static_cast<float>(Mod::get()->getSettingValue<double>("invert-brightness"));
+    float high = std::max({ color.r, color.g, color.b });
+    float low = std::min({ color.r, color.g, color.b });
+    float lightness = (high + low) / 2.f;
+    float chroma = high - low;
+
+    float grayness = 1.f - chroma / 255.f;  // 1 pour un gris, 0 pour une couleur pure
+    float target = (255.f - lightness) * (1.f - (1.f - cap) * grayness);
+
+    // La teinte reste la même ; la saturation baisse seulement si elle ne tient plus.
+    float room = std::min(target, 255.f - target);
+    float scale = chroma > 0.f ? std::min(1.f, room / (chroma / 2.f)) : 1.f;
+    auto apply = [&](GLubyte value) {
+        float result = target + (value - lightness) * scale;
+        return static_cast<GLubyte>(std::clamp(std::lround(result), 0l, 255l));
+    };
     return { apply(color.r), apply(color.g), apply(color.b) };
 }
 
