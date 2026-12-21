@@ -7,12 +7,23 @@
 	},
 	"id": "rafael.shiny-tester",
 	"name": "Shiny Tester",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "Rafael",
 	"description": "Try the shiny version of any level, without collecting it. Add-on for Shiny Hunting.",
-	"tags": ["gameplay", "offline"],
+	"tags": [
+		"gameplay",
+		"offline"
+	],
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3",
 		"ziegenhainy.shiny-hunting": ">=v1.0.0-beta.11"
+	},
+	"settings": {
+		"invert-black-white": {
+			"type": "bool",
+			"name": "Invert black and white",
+			"description": "During a shiny attempt, black becomes white and white becomes black. Colors keep their hue: pure colors stay the same, dark ones become light.",
+			"default": false
+		}
 	}
 }
